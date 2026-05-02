@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Master Panel - 77 Club</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAM0JRKRfrrpZ4FCktKKDXBBau4fvIRXs8",
+            authDomain: "clubb-49319.firebaseapp.com",
+            projectId: "clubb-49319",
+            storageBucket: "clubb-49319.firebasestorage.app",
+            messagingSenderId: "618070372871",
+            appId: "1:618070372871:web:2466f0191f06debb64f0a2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // --- Task Add Logic (Stable) ---
+        window.addChannel = async () => {
+            const name = document.getElementById('c_name').value;
+            const link = document.getElementById('c_link').value;
+            const reward = parseFloat(document.getElementById('c_reward').value);
+            
+            if(!name || !link || !reward) return alert("Details bharo!");
+            
+            try {
+                await addDoc(collection(db, "channels"), { 
+                    name, link, reward,
+                    createdAt: serverTimestamp() 
+                });
+                alert("Channel Saved!");
+                document.getElementById('c_name').value = "";
+                document.getElementById('c_link').value = "";
+                document.getElementById('c_reward').value = "";
+            } catch(e) { alert("Error!"); }
+        };
+
+        // --- Channels List (First Add = Top) ---
+        // 'asc' ka matlab hai jo pehle aaya wo pehle dikhega
+        const qChan = query(collection(db, "channels"), orderBy("createdAt", "asc"));
+        onSnapshot(qChan, (snap) => {
+            const list = document.getElementById('chan-list');
+            list.innerHTML = "";
+            let i = 1;
+            snap.forEach(d => {
+                const c = d.data();
+                list.innerHTML += `<div class="bg-gray-800 p-4 rounded-xl flex justify-between items-center mb-3 border border-gray-700">
+                    <div class="flex items-center gap-3">
+                        <span class="w-6 h-6 bg-blue-600 rounded-full text-[10px] flex items-center justify-center font-bold text-white">${i}</span>
+                        <p class="text-white text-sm font-bold">${c.name}</p>
+                    </div>
+                    <button onclick="delDoc('channels', '${d.id}')" class="text-red-500 hover:scale-110"><i class="fa-solid fa-trash"></i></button>
+                </div>`;
+                i++;
+            });
+        });
+
+        // --- User List Sync ---
+        onSnapshot(collection(db, "users"), (snap) => {
+            const list = document.getElementById('user-list');
+            list.innerHTML = "";
+            snap.forEach(d => {
+                const u = d.data();
+                list.innerHTML += `<tr class="border-b border-gray-800 text-sm">
+                    <td class="p-4 text-white font-bold">${u.phone}</td>
+                    <td class="p-4 text-gray-400 font-mono">${u.pass}</td>
+                    <td class="p-4 text-green-400 font-bold">₹${u.balance.toFixed(2)}</td>
+                    <td class="p-4 text-blue-400">${u.completedTasks?.length || 0}</td>
+                </tr>`;
+            });
+            document.getElementById('u-count').innerText = snap.size;
+        });
+
+        window.delDoc = async (col, id) => { if(confirm("Pakka?")) await deleteDoc(doc(db, col, id)); };
+    </script>
+</head>
+<body class="bg-gray-950 min-h-screen text-gray-300 p-4 md:p-10">
+    <div class="max-w-6xl mx-auto">
+        <div class="flex justify-between items-center mb-10">
+            <h1 class="text-2xl font-black text-white italic">77CLUB MASTER</h1>
+            <div class="bg-gray-900 px-6 py-2 rounded-full border border-gray-800">
+                <span class="text-xs text-gray-500 mr-2">USERS:</span>
+                <span id="u-count" class="text-white font-black">0</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="bg-gray-900 border border-gray-800 p-6 rounded-[2rem]">
+                <h2 class="font-bold text-white mb-6">Add New Task</h2>
+                <div class="space-y-4">
+                    <input type="text" id="c_name" placeholder="Channel 1" class="w-full bg-gray-800 p-4 rounded-xl outline-none border border-transparent focus:border-blue-500">
+                    <input type="text" id="c_link" placeholder="Telegram Link" class="w-full bg-gray-800 p-4 rounded-xl outline-none border border-transparent focus:border-blue-500">
+                    <input type="number" id="c_reward" placeholder="Reward ₹" class="w-full bg-gray-800 p-4 rounded-xl outline-none border border-transparent focus:border-blue-500">
+                    <button onclick="addChannel()" class="w-full bg-blue-600 text-white py-4 rounded-xl font-black active:scale-95 transition-all">SAVE CHANNEL</button>
+                </div>
+                <div id="chan-list" class="mt-8"></div>
+            </div>
+
+            <div class="lg:col-span-2 bg-gray-900 border border-gray-800 rounded-[2rem] overflow-hidden">
+                <div class="p-6 border-b border-gray-800">
+                    <h2 class="font-bold text-white">Live User Database</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="text-[10px] text-gray-500 uppercase border-b border-gray-800">
+                            <tr>
+                                <th class="p-4">Phone</th>
+                                <th class="p-4">Pass</th>
+                                <th class="p-4">Wallet</th>
+                                <th class="p-4">Tasks</th>
+                            </tr>
+                        </thead>
+                        <tbody id="user-list"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+
